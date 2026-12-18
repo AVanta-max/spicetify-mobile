@@ -1,0 +1,17 @@
+{
+  "schema": "spicetify-mobile.theme",
+  "version": 1,
+  "name": "Neon Nights",
+  "author": "Example",
+  "description": "Magenta on ink, mono type, glow on",
+  "colors": {
+    "background": "#0B0713",
+    "surface": "#1A1030",
+    "accent": "#FF3CAC",
+    "text": "#F7F0FF"
+  },
+  "typography": { "fontFamily": "mono", "scale": 0.95, "headingWeight": "700" },
+  "spacing": { "density": "compact" },
+  "shape": { "radius": 12 },
+  "effects": { "glow": true, "outlines": false }
+}

@@ -1,0 +1,174 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  View, Text, ScrollView, TouchableOpacity, TextInput, StatusBar,
+  SafeAreaView, Switch, Alert
+} from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Ionicons } from '@expo/vector-icons';
+
+const DEFAULT_THEME = { accent: '#1ED760', background: '#101311', surface: '#1B211D', text: '#F5F7F5' };
+const PRESETS = [
+  { name: 'Spotify Green', subtitle: 'Classic • Fresh', colors: { accent:'#1ED760', background:'#101311', surface:'#1B211D', text:'#F5F7F5' } },
+  { name: 'Midnight Violet', subtitle: 'Deep • Atmospheric', colors: { accent:'#A78BFA', background:'#100D18', surface:'#21192D', text:'#F6F0FF' } },
+  { name: 'Arctic Blue', subtitle: 'Cool • Minimal', colors: { accent:'#55C7F4', background:'#0C1319', surface:'#17232C', text:'#EFF8FC' } },
+  { name: 'Sunset', subtitle: 'Warm • Bold', colors: { accent:'#FF784F', background:'#170F0D', surface:'#291B17', text:'#FFF4EF' } },
+  { name: 'Rose Gold', subtitle: 'Soft • Elegant', colors: { accent:'#F3A6B8', background:'#170F13', surface:'#291B22', text:'#FFF3F7' } },
+  { name: 'Mono', subtitle: 'Pure • Focused', colors: { accent:'#FFFFFF', background:'#090909', surface:'#1C1C1C', text:'#F5F5F5' } },
+];
+const C = {
+  bg:'#101311', panel:'#1B211D', panel2:'#252D27', white:'#F5F7F5',
+  muted:'#8E9991', green:'#1ED760', line:'#303A32'
+};
+
+function Label({ children, color=C.muted }) {
+  return <Text style={{color, fontSize:12, fontWeight:'700', letterSpacing:1.4, textTransform:'uppercase'}}>{children}</Text>;
+}
+function Header({ title, subtitle }) {
+  return <View style={{marginBottom:22}}><Text style={{color:C.white,fontSize:29,fontWeight:'800'}}>{title}</Text>
+    {subtitle ? <Text style={{color:C.muted,fontSize:14,marginTop:5}}>{subtitle}</Text> : null}</View>;
+}
+function Card({ children, style }) {
+  return <View style={[{backgroundColor:C.panel,borderRadius:20,padding:17},style]}>{children}</View>;
+}
+function Button({ title, onPress, secondary=false, icon }) {
+  return <TouchableOpacity onPress={onPress} style={{backgroundColor:secondary?C.panel2:C.green,borderRadius:14,paddingVertical:14,paddingHorizontal:18,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:8}}>
+    {icon ? <Ionicons name={icon} size={17} color={secondary?C.white:C.bg}/> : null}
+    <Text style={{color:secondary?C.white:C.bg,fontWeight:'800',fontSize:14}}>{title}</Text>
+  </TouchableOpacity>;
+}
+function Swatch({ color, size=20 }) {
+  return <View style={{width:size,height:size,borderRadius:size/2,backgroundColor:color,borderWidth:1,borderColor:'#ffffff30'}}/>;
+}
+function PlayerMock({ theme }) {
+  return <View style={{backgroundColor:theme.surface,borderRadius:22,padding:17}}>
+    <View style={{flexDirection:'row',alignItems:'center',gap:13}}>
+      <View style={{width:58,height:58,borderRadius:13,backgroundColor:theme.accent,alignItems:'center',justifyContent:'center'}}>
+        <Ionicons name="musical-notes" size={26} color={theme.background}/>
+      </View>
+      <View style={{flex:1}}><Text style={{color:theme.text,fontWeight:'800',fontSize:16}}>Midnight City</Text><Text style={{color:theme.text,opacity:.6,marginTop:4}}>M83 · Hurry Up, We're Dreaming</Text></View>
+      <Ionicons name="heart" size={21} color={theme.accent}/>
+    </View>
+    <View style={{marginTop:18}}><View style={{height:4,backgroundColor:'#ffffff20',borderRadius:5}}><View style={{width:'42%',height:4,backgroundColor:theme.accent,borderRadius:5}}/></View>
+      <View style={{flexDirection:'row',justifyContent:'space-between',marginTop:7}}><Text style={{color:theme.text,opacity:.5,fontSize:11}}>1:42</Text><Text style={{color:theme.text,opacity:.5,fontSize:11}}>4:03</Text></View></View>
+    <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-around',marginTop:16}}>
+      <Ionicons name="shuffle" size={19} color={theme.accent}/><Ionicons name="play-skip-back" size={22} color={theme.text}/>
+      <View style={{width:49,height:49,borderRadius:25,backgroundColor:theme.accent,alignItems:'center',justifyContent:'center'}}><Ionicons name="pause" size={24} color={theme.background}/></View>
+      <Ionicons name="play-skip-forward" size={22} color={theme.text}/><Ionicons name="repeat" size={19} color={theme.accent}/>
+    </View>
+  </View>;
+}
+
+export default function App() {
+  const [tab, setTab] = useState('Home');
+  const [theme, setTheme] = useState(DEFAULT_THEME);
+  const [themeName, setThemeName] = useState('Spotify Green');
+  const [hex, setHex] = useState(DEFAULT_THEME.accent);
+  const [animations, setAnimations] = useState(true);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => { (async () => {
+    try { const saved = await AsyncStorage.getItem('spicetify-mobile-theme');
+      if (saved) { const s=JSON.parse(saved); setTheme(s.colors||DEFAULT_THEME); setThemeName(s.name||'Custom'); setHex((s.colors||DEFAULT_THEME).accent); }
+    } catch(e) {} setLoaded(true);
+  })(); }, []);
+  useEffect(() => { if(loaded) AsyncStorage.setItem('spicetify-mobile-theme',JSON.stringify({name:themeName,colors:theme})).catch(()=>{}); }, [theme,themeName,loaded]);
+
+  const applyPreset = (p) => { setTheme(p.colors); setThemeName(p.name); setHex(p.colors.accent); };
+  const validHex = /^#[0-9A-Fa-f]{6}$/.test(hex);
+  const updateAccent = () => { if(validHex){setTheme({...theme,accent:hex});setThemeName('Custom');} else Alert.alert('Invalid color','Use a 6-digit hex color, for example #1ED760.'); };
+  const tabs = [{id:'Home',icon:'home-outline'},{id:'Themes',icon:'color-palette-outline'},{id:'Customize',icon:'options-outline'},{id:'Settings',icon:'settings-outline'}];
+
+  return <SafeAreaView style={{flex:1,backgroundColor:C.bg}}>
+    <StatusBar barStyle="light-content" backgroundColor={C.bg}/>
+    <View style={{flex:1}}>
+      <ScrollView contentContainerStyle={{padding:22,paddingBottom:110}} showsVerticalScrollIndicator={false}>
+        <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:25}}>
+          <View style={{flexDirection:'row',alignItems:'center',gap:10}}>
+            <View style={{width:34,height:34,borderRadius:11,backgroundColor:C.green,alignItems:'center',justifyContent:'center'}}><Ionicons name="color-wand" size={20} color={C.bg}/></View>
+            <Text style={{fontSize:18,fontWeight:'900',color:C.white}}>spicetify<Text style={{color:C.green}}> mobile</Text></Text>
+          </View>
+          <View style={{backgroundColor:C.panel,borderRadius:20,paddingHorizontal:11,paddingVertical:7}}><Text style={{color:C.muted,fontSize:11,fontWeight:'700'}}>BETA · 0.1</Text></View>
+        </View>
+
+        {tab==='Home' && <>
+          <Header title="Make it yours." subtitle="Your music experience, your colors."/>
+          <Card style={{padding:20,marginBottom:20}}>
+            <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'flex-start'}}>
+              <View><Label>ACTIVE THEME</Label><Text style={{color:C.white,fontSize:22,fontWeight:'800',marginTop:7}}>{themeName}</Text><Text style={{color:C.muted,fontSize:13,marginTop:5}}>A little more you. A lot more vibe.</Text></View>
+              <Swatch color={theme.accent} size={34}/>
+            </View>
+            <View style={{marginTop:18}}><PlayerMock theme={theme}/></View>
+            <View style={{marginTop:18}}><Button title="Customize theme" icon="color-wand-outline" onPress={()=>setTab('Customize')}/></View>
+          </Card>
+          <Label>QUICK PICKS</Label>
+          <View style={{flexDirection:'row',gap:10,marginTop:12}}>
+            {PRESETS.slice(0,3).map(p=><TouchableOpacity key={p.name} onPress={()=>applyPreset(p)} style={{flex:1,backgroundColor:C.panel,borderRadius:16,padding:12}}>
+              <Swatch color={p.colors.accent} size={25}/><Text style={{color:C.white,fontWeight:'700',fontSize:12,marginTop:11}}>{p.name}</Text>
+            </TouchableOpacity>)}
+          </View>
+          <View style={{marginTop:20,backgroundColor:'#18271C',borderRadius:16,padding:15,flexDirection:'row',gap:11}}>
+            <Ionicons name="information-circle-outline" color={C.green} size={20}/>
+            <Text style={{color:'#B8C9BC',fontSize:12,lineHeight:18,flex:1}}>This is a theme studio prototype. It previews designs in this app; it doesn't modify Spotify's Android interface.</Text>
+          </View>
+        </>}
+
+        {tab==='Themes' && <>
+          <Header title="Theme gallery" subtitle="Find a vibe. Make it yours."/>
+          <View style={{gap:13}}>{PRESETS.map((p,i)=><TouchableOpacity key={p.name} onPress={()=>applyPreset(p)} style={{backgroundColor:p.colors.background,borderColor:themeName===p.name?p.colors.accent:C.line,borderWidth:themeName===p.name?2:1,borderRadius:20,padding:17}}>
+            <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
+              <View><Text style={{color:p.colors.text,fontWeight:'800',fontSize:18}}>{p.name}</Text><Text style={{color:p.colors.text,opacity:.6,fontSize:12,marginTop:4}}>{p.subtitle}</Text></View>
+              <View style={{flexDirection:'row',gap:6}}><Swatch color={p.colors.accent}/><Swatch color={p.colors.surface}/><Swatch color={p.colors.text}/></View>
+            </View>
+            <View style={{marginTop:14,backgroundColor:p.colors.surface,borderRadius:12,padding:12,flexDirection:'row',alignItems:'center',gap:10}}>
+              <View style={{width:30,height:30,backgroundColor:p.colors.accent,borderRadius:8,alignItems:'center',justifyContent:'center'}}><Ionicons name="play" size={15} color={p.colors.background}/></View>
+              <View style={{flex:1}}><Text style={{color:p.colors.text,fontWeight:'700'}}>Your daily mix</Text><Text style={{color:p.colors.text,opacity:.5,fontSize:11}}>A playlist for every mood</Text></View>
+              <Ionicons name="heart-outline" color={p.colors.accent} size={20}/>
+            </View>
+            {themeName===p.name?<Text style={{color:p.colors.accent,fontSize:11,fontWeight:'800',marginTop:12}}>✓ CURRENT THEME</Text>:null}
+          </TouchableOpacity>)}</View>
+        </>}
+
+        {tab==='Customize' && <>
+          <Header title="Color lab" subtitle="Fine-tune the details."/>
+          <Card style={{marginBottom:18}}><Label>LIVE PREVIEW</Label><View style={{marginTop:14}}><PlayerMock theme={theme}/></View></Card>
+          <Card style={{marginBottom:15}}>
+            <Label>ACCENT COLOR</Label><Text style={{color:C.white,fontSize:17,fontWeight:'800',marginTop:8}}>Your signature color</Text>
+            <View style={{flexDirection:'row',alignItems:'center',gap:12,marginTop:15}}>
+              <Swatch color={theme.accent} size={42}/>
+              <TextInput value={hex} onChangeText={setHex} autoCapitalize="characters" maxLength={7} placeholder="#1ED760" placeholderTextColor={C.muted} style={{flex:1,backgroundColor:C.panel2,color:C.white,borderRadius:12,paddingHorizontal:14,paddingVertical:12,fontWeight:'700'}}/>
+            </View>
+            <View style={{flexDirection:'row',gap:8,marginTop:14,flexWrap:'wrap'}}>{['#1ED760','#A78BFA','#55C7F4','#FF784F','#F3A6B8','#FFFFFF'].map(x=><TouchableOpacity key={x} onPress={()=>setHex(x)} style={{padding:3,borderWidth:hex===x?2:0,borderColor:C.white,borderRadius:30}}><Swatch color={x} size={30}/></TouchableOpacity>)}</View>
+            <View style={{marginTop:17}}><Button title="Apply accent color" onPress={updateAccent}/></View>
+          </Card>
+          <Card><Label>OTHER COLORS</Label>
+            {[['Background','background'],['Surface','surface'],['Text','text']].map(([name,key])=><View key={key} style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingVertical:13,borderBottomWidth:1,borderBottomColor:C.line}}>
+              <Text style={{color:C.white,fontWeight:'600'}}>{name}</Text><View style={{flexDirection:'row',alignItems:'center',gap:10}}><Text style={{color:C.muted,fontSize:12}}>{theme[key]}</Text><Swatch color={theme[key]}/></View>
+            </View>)}
+            <Text style={{color:C.muted,fontSize:12,marginTop:12}}>Accent is editable in this version. Full color-wheel controls are a planned upgrade.</Text>
+          </Card>
+        </>}
+
+        {tab==='Settings' && <>
+          <Header title="Settings" subtitle="The little things that matter."/>
+          <Card style={{marginBottom:14}}>
+            <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingVertical:7}}>
+              <View style={{flex:1,marginRight:12}}><Text style={{color:C.white,fontWeight:'800',fontSize:16}}>Smooth animations</Text><Text style={{color:C.muted,fontSize:12,marginTop:5}}>Toggle motion effects in future screens</Text></View>
+              <Switch value={animations} onValueChange={setAnimations} trackColor={{false:C.panel2,true:C.green}} thumbColor={C.white}/>
+            </View>
+          </Card>
+          <Card style={{marginBottom:14}}>
+            <Label>APP INFO</Label><Text style={{color:C.white,fontWeight:'800',fontSize:16,marginTop:10}}>Spicetify Mobile Starter</Text><Text style={{color:C.muted,fontSize:13,marginTop:5}}>Version 0.1.0 · Expo / React Native</Text>
+            <Text style={{color:C.muted,fontSize:12,lineHeight:18,marginTop:12}}>An independent community-style theme studio concept. Not affiliated with Spotify or the original Spicetify project.</Text>
+          </Card>
+          <Button title="Reset theme to default" secondary icon="refresh-outline" onPress={()=>{setTheme(DEFAULT_THEME);setThemeName('Spotify Green');setHex(DEFAULT_THEME.accent);}}/>
+        </>}
+      </ScrollView>
+      <View style={{position:'absolute',bottom:0,left:0,right:0,backgroundColor:'#141915',borderTopWidth:1,borderTopColor:C.line,paddingHorizontal:12,paddingTop:12,paddingBottom:9,flexDirection:'row',justifyContent:'space-around'}}>
+        {tabs.map(t=><TouchableOpacity key={t.id} onPress={()=>setTab(t.id)} style={{alignItems:'center',justifyContent:'center',gap:5,width:68,paddingVertical:5}}>
+          <Ionicons name={t.icon} size={22} color={tab===t.id?C.green:C.muted}/>
+          <Text style={{fontSize:10,fontWeight:tab===t.id?'800':'600',color:tab===t.id?C.green:C.muted}}>{t.id}</Text>
+        </TouchableOpacity>)}
+      </View>
+    </View>
+  </SafeAreaView>;
+}
