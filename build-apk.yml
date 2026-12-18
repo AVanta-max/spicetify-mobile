@@ -1,0 +1,50 @@
+name: Build APK
+on:
+  push: { branches: [main, master] }
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm ci
+      - run: npm test -- --ci
+      - run: npm run bundle:check   # Hermes bundle must compile
+
+  apk:        # standard build: JS-only features, no native extras. This is the safe one.
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci
+      - run: npx expo prebuild --platform android --no-install --clean
+      - run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+        working-directory: android
+      - uses: actions/upload-artifact@v4
+        with: { name: spicetify-mobile-standard-apk, path: android/app/build/outputs/apk/release/*.apk, if-no-files-found: error }
+
+  apk-media:  # + native media module. Unverified Kotlin, so a failure here must not block the standard APK.
+    needs: test
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci
+      - run: npm run enable:media
+      - run: npx expo prebuild --platform android --no-install --clean
+      - run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+        working-directory: android
+      - uses: actions/upload-artifact@v4
+        with: { name: spicetify-mobile-media-apk, path: android/app/build/outputs/apk/release/*.apk, if-no-files-found: error }
